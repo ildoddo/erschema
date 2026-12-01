@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   emptyModel, addEntity, addRelationship, addAttribute, addParticipation, addChild,
-  deleteItem, moveItem, serialize, deserialize, get, type Model, type Attribute, type Participation,
+  deleteItem, moveItem, serialize, deserialize, get, connect, canConnect, participationsOf,
+  type Model, type Attribute, type Participation,
 } from './model';
 import { validate } from './validate';
 import { toERCode } from './ercode';
@@ -164,5 +165,34 @@ describe('toERCode', () => {
       '/* Generalizations */',
       'generalization PERSONA partial exclusive {', '  STUDENTE', '}',
     ].join('\n'));
+  });
+});
+
+describe('connect', () => {
+  it('adds a participation between an entity and a relationship, in either direction', () => {
+    const m = emptyModel();
+    const e = addEntity(m, 0, 0), r = addRelationship(m, 100, 0);
+    const p1 = connect(m, e.id, r.id) as Participation;
+    const p2 = connect(m, r.id, e.id) as Participation; // a second one: recursive relationship
+    expect([p1.kind, p1.entity, p1.relationship, p2.entity]).toEqual(['participation', e.id, r.id, e.id]);
+  });
+
+  it('creates a relationship between two entities', () => {
+    const m = emptyModel();
+    const a = addEntity(m, 0, 0), b = addEntity(m, 200, 100);
+    const r = connect(m, a.id, b.id)!;
+    expect(r).toMatchObject({ kind: 'relationship', x: 100, y: 50 });
+    expect(participationsOf(m, r.id).map((p) => p.entity)).toEqual([a.id, b.id]);
+  });
+
+  it('ignores everything else', () => {
+    const m = emptyModel();
+    const e = addEntity(m, 0, 0), r1 = addRelationship(m, 0, 0), r2 = addRelationship(m, 0, 0);
+    const a = addAttribute(m, e.id)!;
+    for (const [from, to] of [[e.id, e.id], [r1.id, r2.id], [e.id, a.id], [a.id, r1.id], [e.id, 999]]) {
+      expect(canConnect(m, from, to)).toBe(false);
+      expect(connect(m, from, to)).toBeUndefined();
+    }
+    expect(m.items).toHaveLength(4);
   });
 });

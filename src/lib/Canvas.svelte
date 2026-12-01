@@ -5,7 +5,7 @@
 <script lang="ts">
   import {
     type Model, type Entity, type Relationship, type Attribute, type Participation, type Generalization,
-    get, addEntity, addRelationship, moveItem,
+    get, addEntity, addRelationship, moveItem, connect, canConnect,
   } from './model';
   import type { Issues } from './validate';
 
@@ -75,7 +75,7 @@
   const gens = $derived(model.items.filter((i): i is Generalization => i.kind === 'generalization'));
 
   const color = (id: number) =>
-    id === selected ? SEL : issues.get(id)?.errors.length ? ERR : dimmed.includes(id) ? '#a0a0a0' : INK;
+    id === selected || id === link?.over ? SEL : issues.get(id)?.errors.length ? ERR : dimmed.includes(id) ? '#a0a0a0' : INK;
   const strokeW = (id: number) => (id === selected ? 3 : 1.5);
 
   function partGeom(p: Participation) {
@@ -137,7 +137,34 @@
     drag = { id, x: e.clientX, y: e.clientY, moved: false };
   }
 
+  // --- linking by drag: from the handle of the selected node to another node ---
+  let link = $state<{ from: number; sx: number; sy: number; x: number; y: number; over: number | null } | null>(null);
+
+  const linkable = $derived.by(() => {
+    const n = readonly ? undefined : get(model, selected);
+    if (n?.kind === 'entity') { const h = entityHalf(n.name); return { id: n.id, x: n.x + h.hw + 12, y: n.y }; }
+    if (n?.kind === 'relationship') { const h = relHalf(n.name); return { id: n.id, x: n.x + h.hw + 12, y: n.y }; }
+    return null;
+  });
+
+  /** Node under the pointer that the link can be dropped on, if any. */
+  function linkTarget(e: PointerEvent): number | null {
+    const id = Number(document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-id]')?.getAttribute('data-id'));
+    return link && id && canConnect(model, link.from, id) ? id : null;
+  }
+
+  function startLink(e: PointerEvent, handle: { id: number; x: number; y: number }) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    svg.setPointerCapture(e.pointerId);
+    link = { from: handle.id, sx: handle.x, sy: handle.y, ...toModel(e), over: null };
+  }
+
   function move(e: PointerEvent) {
+    if (link) {
+      Object.assign(link, toModel(e), { over: linkTarget(e) });
+      return;
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 3) return;
@@ -149,7 +176,14 @@
     else moveItem(model, drag.id, dx / scale, dy / scale);
   }
 
-  function up() {
+  function up(e: PointerEvent) {
+    if (link) {
+      const target = linkTarget(e);
+      const created = target ? connect(model, link.from, target) : undefined;
+      link = null;
+      if (created) { selected = created.id; onchange(); }
+      return;
+    }
     if (drag?.moved && drag.id !== null) onchange();
     if (drag && !drag.moved && drag.id === null) selected = null;
     drag = null;
@@ -212,7 +246,7 @@
 
       {#each nodes as n (n.id)}
         <g
-          class="node" tabindex="0" role="button"
+          class="node" tabindex="0" role="button" data-id={n.id}
           aria-label="{n.kind === 'entity' ? 'Entità' : 'Relazione'} {n.name}"
           onpointerdown={(e) => down(e, n.id)} onfocus={() => (selected = n.id)}
         >
@@ -244,6 +278,18 @@
           </text>
         </g>
       {/each}
+
+      {#if link}
+        <line class="preview" x1={link.sx} y1={link.sy} x2={link.x} y2={link.y} stroke={SEL} stroke-width="2" stroke-dasharray="6 4" />
+      {:else if linkable}
+        <!-- pointer-only shortcut: keyboard users link from the properties panel -->
+        <g class="handle" role="button" tabindex="-1" aria-label="Collega" onpointerdown={(e) => startLink(e, linkable)}>
+          <title>Trascina su un'entità o una relazione per collegarla</title>
+          <circle cx={linkable.x} cy={linkable.y} r="12" fill="transparent" />
+          <circle cx={linkable.x} cy={linkable.y} r="7" fill={SEL} />
+          <path d="M{linkable.x - 3.5},{linkable.y} h7 M{linkable.x},{linkable.y - 3.5} v7" stroke="#ffffff" stroke-width="1.6" />
+        </g>
+      {/if}
     </g>
   </svg>
 
@@ -270,6 +316,8 @@
   .node { cursor: move; }
   .readonly .node { cursor: pointer; }
   .hit { cursor: pointer; }
+  .handle { cursor: crosshair; }
+  .preview { pointer-events: none; }
   g:focus { outline: none; }
   .zoom { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 6px; }
   .zoom button { width: 36px; height: 36px; font-size: 20px; }

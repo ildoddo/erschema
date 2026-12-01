@@ -99,6 +99,28 @@ export function addParticipation(m: Model, relationship: number, entity: number)
   return add<Participation>(m, { kind: 'participation', relationship, entity, card: '0,N', role: '', external: false });
 }
 
+/** Whether dragging a link from `from` onto `to` does something (see `connect`). */
+export function canConnect(m: Model, from: number, to: number): boolean {
+  const a = get(m, from)?.kind, b = get(m, to)?.kind;
+  return (a === 'entity' && b === 'relationship') || (a === 'relationship' && b === 'entity') ||
+    (a === 'entity' && b === 'entity' && from !== to);
+}
+
+/**
+ * Result of dragging a link between two nodes: entity and relationship get a participation,
+ * two distinct entities get a new relationship between them. Returns the created item.
+ */
+export function connect(m: Model, from: number, to: number): Participation | Relationship | undefined {
+  if (!canConnect(m, from, to)) return;
+  const a = get(m, from) as Entity | Relationship, b = get(m, to) as Entity | Relationship;
+  if (a.kind === 'relationship') return addParticipation(m, a.id, b.id);
+  if (b.kind === 'relationship') return addParticipation(m, b.id, a.id);
+  const r = addRelationship(m, (a.x + b.x) / 2, (a.y + b.y) / 2);
+  addParticipation(m, r.id, a.id);
+  addParticipation(m, r.id, b.id);
+  return r;
+}
+
 /** Makes `child` a specialization of `parent`, reusing the parent's generalization if it has one. */
 export function addChild(m: Model, parent: number, child: number): Generalization | undefined {
   if (get(m, parent)?.kind !== 'entity' || get(m, child)?.kind !== 'entity') return;

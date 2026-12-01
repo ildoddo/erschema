@@ -77,6 +77,10 @@
     <h3>Comandi</h3>
     <ul class="muted help">
       <li>Trascina un elemento per spostarlo, lo sfondo per scorrere, la rotella per lo zoom.</li>
+      <li>
+        Per collegare, seleziona un'entità o una relazione e trascina il pallino blu su un'altra: tra due entità nasce
+        una nuova relazione.
+      </li>
       <li>Canc elimina l'elemento selezionato, le frecce lo spostano.</li>
       <li>Ctrl/⌘+Z annulla, Ctrl/⌘+Shift+Z ripete.</li>
     </ul>
