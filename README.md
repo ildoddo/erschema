@@ -45,6 +45,7 @@ scelte, export PNG, annulla/ripeti, zoom, uso da tastiera.
 | Collegare entità e relazioni | Seleziona l'elemento e trascina il pallino blu su un'altra entità o relazione (tra due entità nasce una nuova relazione), oppure usa il pannello a destra |
 | Aggiungere attributi, cambiare cardinalità | Seleziona l'elemento e usa il pannello a destra |
 | Spostare | Trascina l'elemento, oppure frecce (Shift per passi fini) |
+| Riordinare tutto | Pulsante **Disponi**: dispone entità, relazioni e attributi e adatta lo zoom (si può annullare) |
 | Eliminare | Canc |
 | Annullare / ripetere | Ctrl/⌘+Z, Ctrl/⌘+Shift+Z |
 

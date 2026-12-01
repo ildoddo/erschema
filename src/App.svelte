@@ -15,6 +15,7 @@
   import SchemaView from './lib/SchemaView.svelte';
   import TypesEditor from './lib/TypesEditor.svelte';
   import { applyTypes, applyColumns } from './lib/types';
+  import { autoLayout } from './lib/layout';
 
   const PROJECT_KEY = 'erschema.model', NAME_KEY = 'erschema.name', HISTORY_SIZE = 50;
   const PHASE_LABEL: Record<Phase, string> = {
@@ -50,6 +51,19 @@
   /** Dragging in the later phases: the derived model is rebuilt, so the new positions go into the project layout. */
   function moveDerived(id: number, dx: number, dy: number) {
     if (restructured) Object.assign(project.layout, layoutAfterMove(restructured, id, dx, dy));
+  }
+
+  /** Lays out the diagram on screen: the design itself in phase 1, the restructured layout afterwards. */
+  async function arrange() {
+    if (project.phase === 'design') {
+      const pos = autoLayout(project.design);
+      for (const i of project.design.items) if ('x' in i && pos[i.id]) [i.x, i.y] = pos[i.id];
+    } else if (restructured) {
+      Object.assign(project.layout, autoLayout(restructured));
+    }
+    commit();
+    await tick(); // let the canvas redraw before measuring it
+    canvas?.fit();
   }
   const translated = $derived(
     (project.phase === 'translate' || project.phase === 'schema') && restructured ? replayTranslation(restructured, project.translate) : null,
@@ -249,6 +263,12 @@
     {#if project.phase === 'design'}
       <button aria-pressed={tool === 'entity'} onclick={() => (tool = tool === 'entity' ? 'select' : 'entity')}>▭<span>Entità</span></button>
       <button aria-pressed={tool === 'relationship'} onclick={() => (tool = tool === 'relationship' ? 'select' : 'relationship')}>◇<span>Relazione</span></button>
+      <hr />
+    {/if}
+    {#if project.phase !== 'schema'}
+      <button onclick={arrange} disabled={shown.items.length === 0} title="Disponi automaticamente entità, relazioni e attributi">
+        ✣<span>Disponi</span>
+      </button>
       <hr />
     {/if}
     <button aria-pressed={showCode} onclick={() => (showCode = !showCode)}>

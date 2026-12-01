@@ -8,6 +8,7 @@
     get, addEntity, addRelationship, moveItem, connect, canConnect,
   } from './model';
   import type { Issues } from './validate';
+  import { entityHalf, relHalf } from './layout';
 
   let {
     model = $bindable(),
@@ -42,6 +43,15 @@
 
   export function contentGroup() { return content; }
 
+  /** Zooms and pans so the whole diagram is visible. */
+  export function fit() {
+    const b = content.getBBox(), r = svg.getBoundingClientRect(), pad = 40;
+    if (!b.width || !b.height) return;
+    scale = Math.min(1.5, Math.max(0.3, Math.min((r.width - 2 * pad) / b.width, (r.height - 2 * pad) / b.height)));
+    tx = r.width / 2 - (b.x + b.width / 2) * scale;
+    ty = r.height / 2 - (b.y + b.height / 2) * scale;
+  }
+
   export function zoomAt(f: number, clientX?: number, clientY?: number) {
     const r = svg.getBoundingClientRect();
     const px = (clientX ?? r.left + r.width / 2) - r.left, py = (clientY ?? r.top + r.height / 2) - r.top;
@@ -58,9 +68,6 @@
     return () => svg.removeEventListener('wheel', wheel);
   });
 
-  const CH = 8.5;
-  const entityHalf = (n: string) => ({ hw: Math.max(55, (n.length * CH) / 2 + 18), hh: 25 });
-  const relHalf = (n: string) => ({ hw: Math.max(62, (n.length * CH) / 2 + 36), hh: 34 });
 
   /** Point where the segment from the box center toward (px,py) leaves a w×h box. */
   function edge(cx: number, cy: number, hw: number, hh: number, px: number, py: number): [number, number] {
