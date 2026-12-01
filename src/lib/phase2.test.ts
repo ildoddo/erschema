@@ -6,7 +6,7 @@ import {
 import { validate } from './validate';
 import { pendingRestructuring, restructureOptions, replayRestructuring, type RestructureStep } from './restructure';
 import { translationStatus, replayTranslation, toSQL, emptySchema, applyTranslation, type TranslateStep } from './translate';
-import { deserializeProject, serializeProject, emptyProject } from './project';
+import { deserializeProject, serializeProject, emptyProject, applyLayout, layoutAfterMove } from './project';
 
 // --- tiny builders: '#Name' identifier, 'Name?' (0,1), 'Name*' (0,N), 'Name+' (1,N) ---
 function ent(m: Model, name: string, attrs: string[] = []): Entity {
@@ -232,5 +232,32 @@ describe('project files', () => {
     const bad = { ...emptyProject(), design: m, restructure: [{ op: 'split', id: 1 }] };
     expect(() => deserializeProject(JSON.stringify(bad))).toThrow();
     expect(() => deserializeProject(JSON.stringify({ ...bad, restructure: [{ op: 'nope', id: 1 }] }))).toThrow();
+  });
+});
+
+describe('layout of the restructured diagram', () => {
+  it('records the moved item with its attributes and applies it without touching the design', () => {
+    const { m, g } = people();
+    const r = replayRestructuring(m, [{ op: 'substitute', id: g.id }]);
+    const studente = named(r, 'STUDENTE') as Entity;
+    const matricola = attributesOf(r, studente.id)[0];
+    const layout = layoutAfterMove(r, studente.id, 40, -10);
+    expect(layout).toEqual({
+      [studente.id]: [studente.x + 40, studente.y - 10],
+      [matricola.id]: [matricola.x + 40, matricola.y - 10],
+    });
+    const placed = applyLayout(r, layout);
+    expect(named(placed, 'STUDENTE')).toMatchObject({ x: studente.x + 40, y: studente.y - 10 });
+    expect(named(r, 'STUDENTE')).toMatchObject({ x: studente.x, y: studente.y });
+    expect(named(placed, 'CORSO')).toEqual(named(r, 'CORSO'));
+  });
+
+  it('saves the layout and rejects malformed positions', () => {
+    const p = { ...emptyProject(), layout: { '3': [10, 20] as [number, number] } };
+    expect(deserializeProject(serializeProject(p)).layout).toEqual({ '3': [10, 20] });
+    expect(() => deserializeProject(JSON.stringify({ ...p, layout: { '3': [10] } }))).toThrow();
+    expect(() => deserializeProject(JSON.stringify({ ...p, layout: { x: [1, 2] } }))).toThrow();
+    const { layout: _omit, ...older } = p;
+    expect(deserializeProject(JSON.stringify(older)).layout).toEqual({});
   });
 });

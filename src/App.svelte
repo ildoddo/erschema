@@ -4,7 +4,9 @@
   import { validate, hasErrors } from './lib/validate';
   import { toERCode } from './lib/ercode';
   import { download, exportPng } from './lib/png';
-  import { type Project, type Phase, emptyProject, serializeProject, deserializeProject } from './lib/project';
+  import {
+    type Project, type Phase, emptyProject, serializeProject, deserializeProject, applyLayout, layoutAfterMove,
+  } from './lib/project';
   import { replayRestructuring, pendingRestructuring, type RestructureStep } from './lib/restructure';
   import { replayTranslation, pendingTranslation, toSQL, type TranslateStep } from './lib/translate';
   import Canvas, { type Tool } from './lib/Canvas.svelte';
@@ -41,7 +43,14 @@
   let canvas = $state<Canvas>();
 
   // later phases work on models derived from the design plus the student's choices
-  const restructured = $derived(project.phase === 'design' ? null : replayRestructuring(project.design, project.restructure));
+  const restructured = $derived(
+    project.phase === 'design' ? null : applyLayout(replayRestructuring(project.design, project.restructure), project.layout),
+  );
+
+  /** Dragging in the later phases: the derived model is rebuilt, so the new positions go into the project layout. */
+  function moveDerived(id: number, dx: number, dy: number) {
+    if (restructured) Object.assign(project.layout, layoutAfterMove(restructured, id, dx, dy));
+  }
   const translated = $derived(
     (project.phase === 'translate' || project.phase === 'schema') && restructured ? replayTranslation(restructured, project.translate) : null,
   );
@@ -95,9 +104,10 @@
     if (phase === project.phase) return;
     if (phase === 'design') {
       const hasChoices = project.restructure.length || project.translate.length;
-      if (hasChoices && !confirm('Tornando alla progettazione ER le scelte di ristrutturazione e traduzione verranno annullate. Continuare?')) return;
+      if (hasChoices && !confirm('Tornando alla progettazione ER le scelte di ristrutturazione e traduzione, e la disposizione del diagramma ristrutturato, verranno annullate. Continuare?')) return;
       project.restructure = [];
       project.translate = [];
+      project.layout = {};
     } else {
       if (project.design.items.length === 0 || hasErrors(validate(project.design))) {
         alert('Il modello ER deve essere non vuoto e senza errori prima di procedere.');
@@ -179,8 +189,8 @@
       return;
     }
     if (e.key === 'Escape') { selected = null; tool = 'select'; return; }
-    if (selected === null || project.phase !== 'design') return;
-    if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (selected === null || project.phase === 'schema') return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && project.phase === 'design') {
       e.preventDefault();
       deleteItem(project.design, selected);
       selected = null;
@@ -188,7 +198,9 @@
     } else if (ARROWS[e.key]) {
       e.preventDefault();
       const step = e.shiftKey ? 1 : 10;
-      moveItem(project.design, selected, ARROWS[e.key][0] * step, ARROWS[e.key][1] * step);
+      const [dx, dy] = [ARROWS[e.key][0] * step, ARROWS[e.key][1] * step];
+      if (project.phase === 'design') moveItem(project.design, selected, dx, dy);
+      else moveDerived(selected, dx, dy);
       commit();
     }
   }
@@ -249,7 +261,7 @@
   {:else if project.phase === 'schema'}
     <TypesEditor schema={schema!} bind:types={project.types} onchange={commit} />
   {:else}
-    <Canvas bind:this={canvas} model={shown} bind:selected bind:tool {issues} {dimmed} readonly onchange={commit} />
+    <Canvas bind:this={canvas} model={shown} bind:selected bind:tool {issues} {dimmed} readonly onmove={moveDerived} onchange={commit} />
     <StepsPanel
       phase={project.phase} model={shown} {schema} bind:selected {onstep}
       onnext={() => goto(project.phase === 'restructure' ? 'translate' : 'schema')}

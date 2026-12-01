@@ -21,6 +21,9 @@ Il lavoro procede in quattro fasi, come a lezione.
    - le generalizzazioni (accorpamento nel padre, nelle figlie, sostituzione con relazioni);
    - gli attributi composti (divisione o fusione);
    - gli attributi multivalore (trasformazione in entità).
+
+   Il diagramma ristrutturato si può riordinare trascinando gli elementi; il
+   diagramma ER originale resta com'era.
 3. **Traduzione**: entità e relazioni si traducono una alla volta, scegliendo tra
    le strategie ammesse dalle cardinalità (tabella separata o accorpamento con
    chiave esterna). Lo schema logico cresce in notazione lineare e alla fine si

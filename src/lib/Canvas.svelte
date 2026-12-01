@@ -17,6 +17,7 @@
     onchange,
     readonly = false,
     dimmed = [],
+    onmove,
   }: {
     model: Model;
     selected: number | null;
@@ -27,6 +28,8 @@
     readonly?: boolean;
     /** Items drawn in grey (e.g. already translated). */
     dimmed?: number[];
+    /** Handles dragging when the model is derived and must not be mutated here (later phases). */
+    onmove?: (id: number, dx: number, dy: number) => void;
   } = $props();
 
   // Colors are SVG attributes, not CSS, so the PNG export renders identically.
@@ -121,7 +124,7 @@
   function down(e: PointerEvent, id: number | null) {
     if (e.button !== 0) return;
     e.stopPropagation();
-    if (readonly && id !== null) { selected = id; return; }
+    if (readonly && id !== null && !onmove) { selected = id; return; }
     if (id === null && tool !== 'select' && !readonly) {
       const { x, y } = toModel(e);
       selected = (tool === 'entity' ? addEntity(model, x, y) : addRelationship(model, x, y)).id;
@@ -142,6 +145,7 @@
     drag.x = e.clientX;
     drag.y = e.clientY;
     if (drag.id === null) { tx += dx; ty += dy; }
+    else if (onmove) onmove(drag.id, dx / scale, dy / scale);
     else moveItem(model, drag.id, dx / scale, dy / scale);
   }
 
@@ -152,7 +156,7 @@
   }
 </script>
 
-<div class="wrap" class:placing={tool !== 'select' && !readonly} class:readonly>
+<div class="wrap" class:placing={tool !== 'select' && !readonly} class:readonly={readonly && !onmove}>
   <svg
     bind:this={svg}
     role="application"
