@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { parseType, formatType, applyTypes, referencedColumn, applyColumns, isUnique } from './types';
 import { toSQL, type Schema } from './translate';
-import { deserializeProject, serializeProject, emptyProject } from './project';
+import { deserializeProject, serializeProject, emptyProject, pruneOrphans } from './project';
+import { emptyModel, addEntity } from './model';
 
 describe('parseType', () => {
   it('accepts known types with valid parameters', () => {
@@ -94,5 +95,34 @@ describe('project column settings', () => {
     expect(() => deserializeProject(JSON.stringify({ ...p, order: { A: [1] } }))).toThrow();
     const { columns: _c, order: _o, ...older } = p;
     expect(deserializeProject(JSON.stringify(older))).toMatchObject({ columns: {}, order: {} });
+  });
+});
+
+describe('pruneOrphans', () => {
+  const settings = () => ({
+    ...emptyProject(),
+    types: { 'CORSO.Codice': 'CHAR(6)', 'CORSO.Vecchia': 'DATE', 'SPARITA.x': 'INTEGER' },
+    columns: { 'AULA.Codice': { unique: true }, 'AULA.Vecchia': { nullable: true } },
+    order: { AULA: ['Vecchia', 'Codice', 'Numero'], SPARITA: ['x'], CORSO: ['Vecchia'] },
+    layout: { '1': [0, 0] as [number, number], '99': [5, 5] as [number, number] },
+  });
+
+  it('removes settings that no longer match a complete translation', () => {
+    const p = settings();
+    const m = emptyModel();
+    addEntity(m, 0, 0); // id 1
+    expect(pruneOrphans(p, m, schema(), true)).toBe(true);
+    expect(p.types).toEqual({ 'CORSO.Codice': 'CHAR(6)' });
+    expect(p.columns).toEqual({ 'AULA.Codice': { unique: true } });
+    expect(p.order).toEqual({ AULA: ['Codice', 'Numero'] });
+    expect(p.layout).toEqual({ '1': [0, 0] });
+    expect(pruneOrphans(p, m, schema(), true)).toBe(false); // nothing left to remove
+  });
+
+  it('keeps column settings while the translation is incomplete or absent', () => {
+    const p = settings();
+    expect(pruneOrphans(p, null, schema(), false)).toBe(false);
+    expect(pruneOrphans(p, null, null, false)).toBe(false);
+    expect(p).toEqual(settings());
   });
 });

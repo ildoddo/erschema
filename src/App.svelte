@@ -5,7 +5,7 @@
   import { toERCode } from './lib/ercode';
   import { download, exportPng } from './lib/png';
   import {
-    type Project, type Phase, emptyProject, serializeProject, deserializeProject, applyLayout, layoutAfterMove,
+    type Project, type Phase, emptyProject, serializeProject, deserializeProject, applyLayout, layoutAfterMove, pruneOrphans,
   } from './lib/project';
   import { replayRestructuring, pendingRestructuring, type RestructureStep } from './lib/restructure';
   import { replayTranslation, pendingTranslation, toSQL, type TranslateStep } from './lib/translate';
@@ -81,6 +81,7 @@
   }
 
   function commit() {
+    pruneOrphans(project, restructured, translated, translationComplete);
     const snap = serializeProject(project);
     if (snap === history[pointer]) return;
     history = [...history.slice(0, pointer + 1), snap].slice(-HISTORY_SIZE);

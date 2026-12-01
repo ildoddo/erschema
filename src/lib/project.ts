@@ -1,8 +1,8 @@
 // A project: the ER design plus the student's restructuring, translation and column type choices.
 import { type Model, emptyModel, parseModel, cloneModel, moveItem } from './model';
 import { type RestructureStep, RESTRUCTURE_OPS, replayRestructuring } from './restructure';
-import { type TranslateStep, STRATEGIES, replayTranslation } from './translate';
-import { parseType, type ColumnSettings } from './types';
+import { type TranslateStep, type Schema, STRATEGIES, replayTranslation } from './translate';
+import { parseType, columnKey, type ColumnSettings } from './types';
 
 export type Phase = 'design' | 'restructure' | 'translate' | 'schema';
 export const PHASES: Phase[] = ['design', 'restructure', 'translate', 'schema'];
@@ -97,4 +97,32 @@ export function deserializeProject(text: string): Project {
   // the stored choices must still apply to the stored design
   replayTranslation(replayRestructuring(project.design, project.restructure), project.translate);
   return project;
+}
+
+/**
+ * Removes settings that no longer refer to anything; mutates `p` and returns true if something was removed.
+ * Positions are checked against the restructured model; column settings only against a complete translation,
+ * since a table that is not translated yet is not orphaned.
+ */
+export function pruneOrphans(p: Project, restructured: Model | null, schema: Schema | null, translationComplete: boolean): boolean {
+  let changed = false;
+  const drop = (rec: Record<string, unknown>, key: string) => { delete rec[key]; changed = true; };
+
+  if (restructured) {
+    const ids = new Set(restructured.items.filter((i) => 'x' in i).map((i) => String(i.id)));
+    for (const k of Object.keys(p.layout)) if (!ids.has(k)) drop(p.layout, k);
+  }
+
+  if (schema && translationComplete) {
+    const keys = new Set(schema.tables.flatMap((t) => t.columns.map((c) => columnKey(t.name, c.name))));
+    for (const k of Object.keys(p.types)) if (!keys.has(k)) drop(p.types, k);
+    for (const k of Object.keys(p.columns)) if (!keys.has(k)) drop(p.columns, k);
+    for (const [table, names] of Object.entries(p.order)) {
+      const t = schema.tables.find((t) => t.name === table);
+      const kept = t ? names.filter((n) => t.columns.some((c) => c.name === n)) : [];
+      if (!kept.length) drop(p.order, table);
+      else if (kept.length !== names.length) { p.order[table] = kept; changed = true; }
+    }
+  }
+  return changed;
 }
