@@ -2,7 +2,7 @@
 import { type Model, emptyModel, parseModel, cloneModel, moveItem } from './model';
 import { type RestructureStep, RESTRUCTURE_OPS, replayRestructuring } from './restructure';
 import { type TranslateStep, STRATEGIES, replayTranslation } from './translate';
-import { parseType } from './types';
+import { parseType, type ColumnSettings } from './types';
 
 export type Phase = 'design' | 'restructure' | 'translate' | 'schema';
 export const PHASES: Phase[] = ['design', 'restructure', 'translate', 'schema'];
@@ -17,10 +17,15 @@ export interface Project {
   types: Record<string, string>;
   /** Positions moved by the student in the restructured diagram, keyed by item id; the design is untouched. */
   layout: Record<string, [number, number]>;
+  /** NULL / UNIQUE set by the student, keyed by `table.column`. */
+  columns: Record<string, ColumnSettings>;
+  /** Column order chosen by the student, keyed by table name. */
+  order: Record<string, string[]>;
 }
 
-export const emptyProject = (): Project =>
-  ({ version: 2, phase: 'design', design: emptyModel(), restructure: [], translate: [], types: {}, layout: {} });
+export const emptyProject = (): Project => ({
+  version: 2, phase: 'design', design: emptyModel(), restructure: [], translate: [], types: {}, layout: {}, columns: {}, order: {},
+});
 
 /** Copy of `m` with the saved positions applied. */
 export function applyLayout(m: Model, layout: Record<string, [number, number]>): Model {
@@ -61,7 +66,7 @@ export function deserializeProject(text: string): Project {
     Array.isArray(data.translate) &&
     data.translate.every((s: any) => isId(s?.id) && STRATEGIES.includes(s.strategy) && (s.target === undefined || isId(s.target)));
   if (!stepsOk) throw new Error('File .er non valido: scelte di ristrutturazione o traduzione malformate.');
-  // types and layout were added later: older version 2 files have neither
+  // types, layout, columns and order were added later: older version 2 files may lack them
   const types = data.types ?? {};
   const typesOk = typeof types === 'object' && !Array.isArray(types) &&
     Object.values(types).every((t) => typeof t === 'string' && parseType(t) !== null);
@@ -70,12 +75,24 @@ export function deserializeProject(text: string): Project {
   const layoutOk = typeof layout === 'object' && !Array.isArray(layout) &&
     Object.entries(layout).every(([k, v]) => /^\d+$/.test(k) && Array.isArray(v) && v.length === 2 && v.every(Number.isFinite));
   if (!layoutOk) throw new Error('File .er non valido: posizioni malformate.');
+  const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+  const isBoolOrUnset = (v: unknown) => v === undefined || typeof v === 'boolean';
+  const columns = data.columns ?? {};
+  const order = data.order ?? {};
+  const columnsOk = isRecord(columns) &&
+    Object.values(columns).every((c) => isRecord(c) && isBoolOrUnset(c.nullable) && isBoolOrUnset(c.unique));
+  const orderOk = isRecord(order) &&
+    Object.values(order).every((o) => Array.isArray(o) && o.every((n) => typeof n === 'string'));
+  if (!columnsOk || !orderOk) throw new Error('File .er non valido: impostazioni delle colonne malformate.');
   const project: Project = {
     version: 2, phase: data.phase, design,
     restructure: data.restructure.map((s: RestructureStep) => ({ op: s.op, id: s.id })),
     translate: data.translate.map((s: TranslateStep) => ({ id: s.id, strategy: s.strategy, ...(s.target !== undefined && { target: s.target }) })),
     types: { ...types },
     layout: { ...layout },
+    columns: Object.fromEntries(Object.entries(columns as Record<string, ColumnSettings>)
+      .map(([k, c]) => [k, { ...(c.nullable !== undefined && { nullable: c.nullable }), ...(c.unique !== undefined && { unique: c.unique }) }])),
+    order: { ...(order as Record<string, string[]>) },
   };
   // the stored choices must still apply to the stored design
   replayTranslation(replayRestructuring(project.design, project.restructure), project.translate);

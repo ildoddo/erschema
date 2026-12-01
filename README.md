@@ -28,10 +28,11 @@ Il lavoro procede in quattro fasi, come a lezione.
    le strategie ammesse dalle cardinalità (tabella separata o accorpamento con
    chiave esterna). Lo schema logico cresce in notazione lineare e alla fine si
    esporta in SQL (`CREATE TABLE` con chiavi primarie, esterne e `UNIQUE`).
-4. **Tipi e SQL**: si sceglie il tipo di ogni colonna (`INTEGER`, `NUMERIC(p,s)`,
-   `VARCHAR(n)`, `CHAR(n)`, `DATE`, `BOOLEAN`, …; predefinito `VARCHAR(100)`) con
-   l'SQL aggiornato accanto. Le chiavi esterne prendono automaticamente il tipo
-   della colonna a cui fanno riferimento.
+4. **Colonne e SQL**: per ogni colonna si sceglie il tipo (`INTEGER`, `NUMERIC(p,s)`,
+   `VARCHAR(n)`, `CHAR(n)`, `DATE`, `BOOLEAN`, …; predefinito `VARCHAR(100)`), se può
+   essere `NULL` e se è `UNIQUE`, e si riordinano le colonne; l'SQL si aggiorna
+   accanto. Le chiavi esterne prendono automaticamente il tipo della colonna a cui
+   fanno riferimento; le colonne della chiave primaria restano `NOT NULL`.
 
 Inoltre: salvataggio automatico nel browser, file di progetto `.er` con tutte le
 scelte, export PNG, annulla/ripeti, zoom, uso da tastiera.

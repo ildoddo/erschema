@@ -14,11 +14,11 @@
   import StepsPanel from './lib/StepsPanel.svelte';
   import SchemaView from './lib/SchemaView.svelte';
   import TypesEditor from './lib/TypesEditor.svelte';
-  import { applyTypes } from './lib/types';
+  import { applyTypes, applyColumns } from './lib/types';
 
   const PROJECT_KEY = 'erschema.model', NAME_KEY = 'erschema.name', HISTORY_SIZE = 50;
   const PHASE_LABEL: Record<Phase, string> = {
-    design: 'Progettazione ER', restructure: 'Ristrutturazione', translate: 'Traduzione', schema: 'Tipi e SQL',
+    design: 'Progettazione ER', restructure: 'Ristrutturazione', translate: 'Traduzione', schema: 'Colonne e SQL',
   };
 
   // localStorage can throw (private mode, blocked storage): the app must still work without it
@@ -54,7 +54,7 @@
   const translated = $derived(
     (project.phase === 'translate' || project.phase === 'schema') && restructured ? replayTranslation(restructured, project.translate) : null,
   );
-  const schema = $derived(translated ? applyTypes(translated, project.types) : null);
+  const schema = $derived(translated ? applyColumns(applyTypes(translated, project.types), project.columns, project.order) : null);
   const sql = $derived(schema ? toSQL(schema) : '');
   const shown = $derived(restructured ?? project.design);
   const issues = $derived(validate(shown));
@@ -118,7 +118,7 @@
         if (pendingRestructuring(r).length) { alert('Completa la ristrutturazione prima di procedere alla traduzione.'); return; }
         if (hasErrors(validate(r))) { alert('Il modello ristrutturato contiene errori: annulla le ultime scelte o torna alla progettazione.'); return; }
         if (phase === 'schema' && pendingTranslation(r, replayTranslation(r, project.translate)).length) {
-          alert('Completa la traduzione prima di scegliere i tipi delle colonne.');
+          alert('Completa la traduzione prima di definire le colonne.');
           return;
         }
       }
@@ -259,7 +259,7 @@
     <Canvas bind:this={canvas} bind:model={project.design} bind:selected bind:tool {issues} onchange={commit} />
     <Inspector bind:model={project.design} bind:selected {issues} onchange={commit} />
   {:else if project.phase === 'schema'}
-    <TypesEditor schema={schema!} bind:types={project.types} onchange={commit} />
+    <TypesEditor schema={schema!} bind:types={project.types} bind:columns={project.columns} bind:order={project.order} onchange={commit} />
   {:else}
     <Canvas bind:this={canvas} model={shown} bind:selected bind:tool {issues} {dimmed} readonly onmove={moveDerived} onchange={commit} />
     <StepsPanel

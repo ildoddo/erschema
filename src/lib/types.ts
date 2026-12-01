@@ -56,3 +56,31 @@ export function applyTypes(s: Schema, types: Record<string, string>): Schema {
   for (const t of out.tables) for (const c of t.columns) c.type = resolve(t, c.name, new Set());
   return out;
 }
+
+/** NULL and UNIQUE chosen by the student for a column; unset fields keep the translation's value. */
+export interface ColumnSettings { nullable?: boolean; unique?: boolean }
+
+/**
+ * Copy of `s` with the student's column settings and order.
+ * Primary key columns stay NOT NULL; columns missing from a stored order keep their place after the ordered ones.
+ */
+export function applyColumns(s: Schema, columns: Record<string, ColumnSettings>, order: Record<string, string[]>): Schema {
+  const out: Schema = JSON.parse(JSON.stringify(s));
+  for (const t of out.tables) {
+    for (const c of t.columns) {
+      const set = columns[columnKey(t.name, c.name)];
+      if (!set || t.primaryKey.includes(c.name)) continue;
+      if (set.nullable !== undefined) c.nullable = set.nullable;
+      const alreadyUnique = t.uniques.some((u) => u.length === 1 && u[0] === c.name);
+      if (set.unique && !alreadyUnique) t.uniques.push([c.name]);
+      if (set.unique === false) t.uniques = t.uniques.filter((u) => !(u.length === 1 && u[0] === c.name));
+    }
+    const wanted = order[t.name] ?? [];
+    const rank = (name: string) => (wanted.includes(name) ? wanted.indexOf(name) : wanted.length);
+    t.columns = t.columns.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c.name) - rank(b.c.name) || a.i - b.i).map((x) => x.c);
+  }
+  return out;
+}
+
+/** True if `column` alone is declared UNIQUE in `t`. */
+export const isUnique = (t: Table, column: string) => t.uniques.some((u) => u.length === 1 && u[0] === column);

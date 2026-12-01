@@ -81,8 +81,8 @@
       <p class="ok">Ristrutturazione completata: non restano generalizzazioni né attributi composti o multivalore.</p>
       <button class="primary" onclick={onnext}>Procedi alla traduzione →</button>
     {:else}
-      <p class="ok">Traduzione completata. Puoi già esportare l'SQL dal pannello dello schema logico, oppure scegliere prima i tipi delle colonne.</p>
-      <button class="primary" onclick={onnext}>Scegli i tipi delle colonne →</button>
+      <p class="ok">Traduzione completata. Puoi già esportare l'SQL dal pannello dello schema logico, oppure definire prima tipi, NULL, UNIQUE e ordine delle colonne.</p>
+      <button class="primary" onclick={onnext}>Definisci le colonne →</button>
     {/if}
     <p class="muted">Ctrl/⌘+Z annulla l'ultima scelta.</p>
   {/if}

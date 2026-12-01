@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseType, formatType, applyTypes, referencedColumn } from './types';
+import { parseType, formatType, applyTypes, referencedColumn, applyColumns, isUnique } from './types';
 import { toSQL, type Schema } from './translate';
 import { deserializeProject, serializeProject, emptyProject } from './project';
 
@@ -57,5 +57,42 @@ describe('project types', () => {
     expect(() => deserializeProject(serializeProject({ ...p, types: { 'CORSO.Codice': 'TEXT); DROP' } }))).toThrow();
     const { types: _omit, ...older } = p;
     expect(deserializeProject(JSON.stringify(older)).types).toEqual({});
+  });
+});
+
+describe('applyColumns', () => {
+  it('applies NULL, UNIQUE and order, keeping primary keys NOT NULL', () => {
+    const input = schema();
+    const s = applyColumns(input, {
+      'AULA.Codice': { nullable: false, unique: true },
+      'AULA.Numero': { nullable: true, unique: false }, // primary key: ignored
+      'CORSO.Crediti': { nullable: true },
+    }, { AULA: ['Codice', 'Numero'], CORSO: ['Crediti'] });
+    const aula = s.tables[1];
+    expect(aula.columns.map((c) => `${c.name}${c.nullable ? '*' : ''}`)).toEqual(['Codice', 'Numero']);
+    expect(isUnique(aula, 'Codice')).toBe(true);
+    expect(s.tables[0].columns.map((c) => `${c.name}${c.nullable ? '*' : ''}`)).toEqual(['Crediti*', 'Codice']);
+    expect(toSQL(s)).toContain('  Codice VARCHAR(100) NOT NULL,\n  Numero VARCHAR(100) NOT NULL,\n  PRIMARY KEY (Numero),\n  UNIQUE (Codice),');
+    expect(input.tables[1].columns[1].nullable).toBe(true); // input untouched
+  });
+
+  it('can drop a single-column UNIQUE and ignores unknown names in the order', () => {
+    const input = schema();
+    input.tables[1].uniques = [['Codice']];
+    const s = applyColumns(input, { 'AULA.Codice': { unique: false } }, { AULA: ['Sparita', 'Codice'] });
+    expect(s.tables[1].uniques).toEqual([]);
+    expect(s.tables[1].columns.map((c) => c.name)).toEqual(['Codice', 'Numero']);
+  });
+});
+
+describe('project column settings', () => {
+  it('saves columns and order and rejects malformed ones', () => {
+    const p = { ...emptyProject(), columns: { 'A.x': { nullable: true } }, order: { A: ['x', 'y'] } };
+    const back = deserializeProject(serializeProject(p));
+    expect([back.columns, back.order]).toEqual([{ 'A.x': { nullable: true } }, { A: ['x', 'y'] }]);
+    expect(() => deserializeProject(JSON.stringify({ ...p, columns: { 'A.x': { nullable: 'yes' } } }))).toThrow();
+    expect(() => deserializeProject(JSON.stringify({ ...p, order: { A: [1] } }))).toThrow();
+    const { columns: _c, order: _o, ...older } = p;
+    expect(deserializeProject(JSON.stringify(older))).toMatchObject({ columns: {}, order: {} });
   });
 });
