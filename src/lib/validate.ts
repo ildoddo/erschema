@@ -64,6 +64,8 @@ export function validate(m: Model): Map<number, Issues> {
     const subs = attributesOf(m, a.id);
     const ownerKind = m.items.find((o) => o.id === a.owner)?.kind;
     if (a.identifier && ownerKind !== 'entity') err(a.id, 'Solo gli attributi di entità possono essere identificatori.');
+    // restructuring turns a multivalue attribute into an entity, which only works for entity attributes
+    if (ownerKind === 'relationship' && isMany(a.card)) err(a.id, 'Gli attributi di una relazione non possono essere multivalore.');
     if (a.identifier && subs.length) err(a.id, 'Gli attributi composti non possono essere identificatori.');
     if (a.identifier && a.card !== '1,1') err(a.id, 'Un attributo identificatore deve avere cardinalità (1,1).');
     if (subs.length && isMany(a.card)) err(a.id, 'Gli attributi multivalore non possono essere composti.');
@@ -87,12 +89,17 @@ export function validate(m: Model): Map<number, Issues> {
 
 export const hasErrors = (issues: Map<number, Issues>) => [...issues.values()].some((i) => i.errors.length > 0);
 
+export const KIND_LABEL: Record<Item['kind'], string> = {
+  entity: 'Entità', relationship: 'Relazione', attribute: 'Attributo',
+  participation: 'Partecipazione', generalization: 'Generalizzazione',
+};
+
 /** Item label for error lists. */
 export function describe(m: Model, i: Item): string {
   const name = (id: number) => m.items.find((o) => o.id === id && 'name' in o) as { name: string } | undefined;
   switch (i.kind) {
     case 'participation': return `${name(i.relationship)?.name ?? '?'} — ${name(i.entity)?.name ?? '?'}`;
-    case 'generalization': return `generalizzazione di ${name(i.parent)?.name ?? '?'}`;
+    case 'generalization': return name(i.parent)?.name ?? '?';
     default: return i.name;
   }
 }

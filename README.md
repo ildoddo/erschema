@@ -9,16 +9,28 @@ originale è in [analisi-designer.md](analisi-designer.md).
 
 ## Funzionalità
 
-- Entità, relazioni (fino a ternarie), attributi semplici, composti e multivalore.
-- Cardinalità `(min,max)`, ruoli, identificatori interni ed esterni.
-- Generalizzazioni totali/parziali, esclusive/sovrapposte.
-- Validazione continua: gli elementi con errori sono evidenziati e spiegati.
-- Codice ER testuale generato dal diagramma.
-- Salvataggio automatico nel browser, file di progetto `.er`, export PNG.
-- Annulla/ripeti, zoom, uso da tastiera.
+Il lavoro procede in tre fasi, come a lezione.
 
-Ristrutturazione, traduzione in tabelle e generazione SQL sono previste nelle
-prossime versioni.
+1. **Progettazione ER**
+   - Entità, relazioni (fino a ternarie), attributi semplici, composti e multivalore.
+   - Cardinalità `(min,max)`, ruoli, identificatori interni ed esterni.
+   - Generalizzazioni totali/parziali, esclusive/sovrapposte.
+   - Validazione continua: gli elementi con errori sono evidenziati e spiegati.
+   - Codice ER testuale generato dal diagramma.
+2. **Ristrutturazione**: lo studente sceglie, elemento per elemento, come eliminare
+   - le generalizzazioni (accorpamento nel padre, nelle figlie, sostituzione con relazioni);
+   - gli attributi composti (divisione o fusione);
+   - gli attributi multivalore (trasformazione in entità).
+3. **Traduzione**: entità e relazioni si traducono una alla volta, scegliendo tra
+   le strategie ammesse dalle cardinalità (tabella separata o accorpamento con
+   chiave esterna). Lo schema logico cresce in notazione lineare e alla fine si
+   esporta in SQL (`CREATE TABLE` con chiavi primarie, esterne e `UNIQUE`).
+
+Inoltre: salvataggio automatico nel browser, file di progetto `.er` con tutte le
+scelte, export PNG, annulla/ripeti, zoom, uso da tastiera.
+
+I tipi delle colonne sono per ora tutti `VARCHAR(100)`: la loro modifica è prevista
+in una fase successiva.
 
 ## Uso
 

@@ -46,13 +46,22 @@ function uniqueName(taken: string[], base: string): string {
   for (let n = 1; ; n++) if (!taken.includes(base + n)) return base + n;
 }
 
+/** `name` itself if free, otherwise `name_2`, `name_3`, … */
+export function freeName(taken: string[], name: string): string {
+  if (!taken.includes(name)) return name;
+  for (let n = 2; ; n++) if (!taken.includes(`${name}_${n}`)) return `${name}_${n}`;
+}
+
+/** Deep copy that also works on Svelte $state proxies (structuredClone does not). */
+export const cloneModel = (m: Model): Model => JSON.parse(JSON.stringify(m));
+
 function add<T extends Item>(m: Model, item: Omit<T, 'id'>): T {
   const full = { ...item, id: m.nextId++ } as T;
   m.items.push(full);
   return full;
 }
 
-const topLevelNames = (m: Model) => [...entities(m), ...relationships(m)].map((i) => i.name);
+export const topLevelNames = (m: Model) => [...entities(m), ...relationships(m)].map((i) => i.name);
 
 export function addEntity(m: Model, x: number, y: number): Entity {
   return add<Entity>(m, { kind: 'entity', name: uniqueName(topLevelNames(m), 'ENTITY'), x, y });
@@ -68,14 +77,17 @@ export const isSubattribute = (m: Model, id: number) => {
   return i?.kind === 'attribute' && get(m, i.owner)?.kind === 'attribute';
 };
 
+/** Where the next attribute of `owner` goes: fanned out above it, alternating right/left. */
+export function attributeSlot(m: Model, owner: Node): [number, number] {
+  const n = attributesOf(m, owner.id).length;
+  return [owner.x + (n % 2 ? -1 : 1) * (30 + 40 * Math.floor(n / 2)), owner.y - (owner.kind === 'attribute' ? 45 : 70)];
+}
+
 export function addAttribute(m: Model, ownerId: number): Attribute | undefined {
   const owner = get(m, ownerId);
   if (!owner || !('x' in owner) || isSubattribute(m, ownerId)) return;
   const siblings = attributesOf(m, ownerId);
-  const n = siblings.length;
-  // fan attributes out above the owner, alternating right/left
-  const x = owner.x + (n % 2 ? -1 : 1) * (30 + 40 * Math.floor(n / 2));
-  const y = owner.y - (owner.kind === 'attribute' ? 45 : 70);
+  const [x, y] = attributeSlot(m, owner);
   return add<Attribute>(m, {
     kind: 'attribute', name: uniqueName(siblings.map((s) => s.name), 'attr'),
     x, y, owner: ownerId, card: '1,1', identifier: false,
@@ -153,9 +165,11 @@ function validItem(i: any): i is Item {
   }
 }
 
-/** Parses a .er file; throws on anything that is not a well-formed model. */
-export function deserialize(text: string): Model {
-  const data = JSON.parse(text);
+/** Parses a .er model file; throws on anything that is not a well-formed model. */
+export const deserialize = (text: string): Model => parseModel(JSON.parse(text));
+
+/** Checks already-parsed JSON data and returns it as a model; throws if malformed. */
+export function parseModel(data: any): Model {
   if (data?.version !== FORMAT_VERSION) throw new Error('Formato file non supportato.');
   if (!isNum(data.nextId) || !Array.isArray(data.items) || !data.items.every(validItem)) {
     throw new Error('File .er non valido.');

@@ -1,9 +1,9 @@
 <script lang="ts">
   import {
-    CARDS, type Model, type Item, get, entities, relationships, participationsOf, attributesOf,
+    CARDS, type Model, get, entities, relationships, participationsOf, attributesOf,
     addAttribute, addParticipation, addChild, deleteItem, isSubattribute,
   } from './model';
-  import { type Issues, describe } from './validate';
+  import { type Issues, describe, KIND_LABEL as KIND } from './validate';
 
   let {
     model = $bindable(),
@@ -11,11 +11,6 @@
     issues,
     onchange,
   }: { model: Model; selected: number | null; issues: Map<number, Issues>; onchange: () => void } = $props();
-
-  const KIND: Record<Item['kind'], string> = {
-    entity: 'Entità', relationship: 'Relazione', attribute: 'Attributo',
-    participation: 'Partecipazione', generalization: 'Generalizzazione',
-  };
 
   const item = $derived(get(model, selected));
   const own = $derived(item ? issues.get(item.id) : undefined);

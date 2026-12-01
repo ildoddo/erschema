@@ -15,12 +15,18 @@
     tool = $bindable(),
     issues,
     onchange,
+    readonly = false,
+    dimmed = [],
   }: {
     model: Model;
     selected: number | null;
     tool: Tool;
     issues: Map<number, Issues>;
     onchange: () => void;
+    /** Selection and panning only: used for the derived models of the later phases. */
+    readonly?: boolean;
+    /** Items drawn in grey (e.g. already translated). */
+    dimmed?: number[];
   } = $props();
 
   // Colors are SVG attributes, not CSS, so the PNG export renders identically.
@@ -65,7 +71,8 @@
   const parts = $derived(model.items.filter((i): i is Participation => i.kind === 'participation'));
   const gens = $derived(model.items.filter((i): i is Generalization => i.kind === 'generalization'));
 
-  const color = (id: number) => (id === selected ? SEL : issues.get(id)?.errors.length ? ERR : INK);
+  const color = (id: number) =>
+    id === selected ? SEL : issues.get(id)?.errors.length ? ERR : dimmed.includes(id) ? '#a0a0a0' : INK;
   const strokeW = (id: number) => (id === selected ? 3 : 1.5);
 
   function partGeom(p: Participation) {
@@ -114,7 +121,8 @@
   function down(e: PointerEvent, id: number | null) {
     if (e.button !== 0) return;
     e.stopPropagation();
-    if (id === null && tool !== 'select') {
+    if (readonly && id !== null) { selected = id; return; }
+    if (id === null && tool !== 'select' && !readonly) {
       const { x, y } = toModel(e);
       selected = (tool === 'entity' ? addEntity(model, x, y) : addRelationship(model, x, y)).id;
       tool = 'select';
@@ -144,7 +152,7 @@
   }
 </script>
 
-<div class="wrap" class:placing={tool !== 'select'}>
+<div class="wrap" class:placing={tool !== 'select' && !readonly} class:readonly>
   <svg
     bind:this={svg}
     role="application"
@@ -239,7 +247,7 @@
     <button onclick={() => zoomAt(1 / 1.2)} aria-label="Riduci zoom">−</button>
     <button onclick={() => zoomAt(1.2)} aria-label="Aumenta zoom">+</button>
   </div>
-  {#if model.items.length === 0}
+  {#if model.items.length === 0 && !readonly}
     <p class="empty">Scegli <b>Entità</b> o <b>Relazione</b> nella barra a sinistra, poi clicca sul foglio.</p>
   {/if}
 </div>
@@ -256,6 +264,7 @@
   svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }
   .placing svg { cursor: crosshair; }
   .node { cursor: move; }
+  .readonly .node { cursor: pointer; }
   .hit { cursor: pointer; }
   g:focus { outline: none; }
   .zoom { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 6px; }
