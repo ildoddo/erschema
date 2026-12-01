@@ -263,6 +263,14 @@ describe('layout of the restructured diagram', () => {
 });
 
 describe('toText', () => {
+  it('tags columns that are both primary and foreign key', () => {
+    const m = emptyModel();
+    const edif = ent(m, 'EDIFICIO', ['#Nome']);
+    const aula = ent(m, 'AULA', ['#Numero']);
+    rel(m, 'IN', [aula, '1,1', '', true], [edif, '1,N']);
+    expect(toText(translateAll(m).s, '')).toContain('AULA(Numero (PK), Nome (PK, FK))\n  Nome fa riferimento a EDIFICIO(Nome)');
+  });
+
   it('writes the logical schema with keys, constraints and a legend', () => {
     const m = emptyModel();
     const stud = ent(m, 'STUDENTE', ['#Matricola', 'Email?']);
@@ -274,20 +282,21 @@ describe('toText', () => {
       'Schema logico - universita',
       '==========================',
       '',
-      'STUDENTE([Matricola], Email*, Codice)',
-      '  chiave esterna: Codice → CORSO(Codice)',
+      'STUDENTE(Matricola (PK), Email*, Codice (FK))',
+      '  Codice fa riferimento a CORSO(Codice)',
       '',
-      'SEDE([Citta], Matricola)',
-      '  chiave esterna: Matricola → STUDENTE(Matricola)',
+      'SEDE(Citta (PK), Matricola (FK))',
+      '  Matricola fa riferimento a STUDENTE(Matricola)',
       '  unico: (Matricola)',
       '',
-      'CORSO([Codice])',
+      'CORSO(Codice (PK))',
       '',
       'Legenda',
-      '  [colonna]   fa parte della chiave primaria',
-      '  colonna*    può essere NULL',
-      '  X → T(Y)    la colonna X fa riferimento alla colonna Y della tabella T',
-      '  unico (…)   vincolo UNIQUE sulle colonne indicate',
+      '  (PK)                     la colonna fa parte della chiave primaria',
+      '  (FK)                     la colonna fa parte di una chiave esterna',
+      '  colonna*                 la colonna può essere NULL',
+      '  X fa riferimento a T(Y)  la chiave esterna X punta alla colonna Y della tabella T',
+      '  unico (…)                vincolo UNIQUE sulle colonne indicate',
       '',
     ].join('\n'));
   });

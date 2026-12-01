@@ -206,26 +206,33 @@ export function toSQL(s: Schema): string {
   return [...statements, ...deferred].join('\n\n') + '\n';
 }
 
-/**
- * Logical schema as plain text, in linear notation: primary key columns in [square brackets]
- * (plain text cannot underline), nullable columns followed by *, then foreign keys and UNIQUE constraints.
- */
+/** Column in linear notation: `name`, `*` if nullable, then `(PK)`, `(FK)` or `(PK, FK)`. */
+export function columnLabel(t: Table, c: Column): string {
+  const tags = [
+    ...(t.primaryKey.includes(c.name) ? ['PK'] : []),
+    ...(t.foreignKeys.some((fk) => fk.columns.includes(c.name)) ? ['FK'] : []),
+  ];
+  return `${c.name}${c.nullable ? '*' : ''}${tags.length ? ` (${tags.join(', ')})` : ''}`;
+}
+
+/** "X fa riferimento a T(Y)" line describing a foreign key. */
+export const referenceLabel = (fk: ForeignKey) =>
+  `${fk.columns.join(', ')} fa riferimento a ${fk.table}(${fk.refColumns.join(', ')})`;
+
+/** Logical schema as plain text, in linear notation with (PK)/(FK) tags, foreign key references and UNIQUE constraints. */
 export function toText(s: Schema, title: string): string {
   const heading = `Schema logico${title ? ` - ${title}` : ''}`;
-  const tables = s.tables.map((t) => {
-    const cols = t.columns.map((c) => `${t.primaryKey.includes(c.name) ? `[${c.name}]` : c.name}${c.nullable ? '*' : ''}`);
-    return [
-      `${t.name}(${cols.join(', ')})`,
-      ...t.foreignKeys.map((fk) => `  chiave esterna: ${fk.columns.join(', ')} → ${fk.table}(${fk.refColumns.join(', ')})`),
-      ...t.uniques.map((u) => `  unico: (${u.join(', ')})`),
-    ].join('\n');
-  });
-  const legend = [
-    'Legenda',
-    '  [colonna]   fa parte della chiave primaria',
-    '  colonna*    può essere NULL',
-    '  X → T(Y)    la colonna X fa riferimento alla colonna Y della tabella T',
-    '  unico (…)   vincolo UNIQUE sulle colonne indicate',
-  ].join('\n');
+  const tables = s.tables.map((t) => [
+    `${t.name}(${t.columns.map((c) => columnLabel(t, c)).join(', ')})`,
+    ...t.foreignKeys.map((fk) => `  ${referenceLabel(fk)}`),
+    ...t.uniques.map((u) => `  unico: (${u.join(', ')})`),
+  ].join('\n'));
+  const legend = ['Legenda', ...[
+    ['(PK)', 'la colonna fa parte della chiave primaria'],
+    ['(FK)', 'la colonna fa parte di una chiave esterna'],
+    ['colonna*', 'la colonna può essere NULL'],
+    ['X fa riferimento a T(Y)', 'la chiave esterna X punta alla colonna Y della tabella T'],
+    ['unico (…)', 'vincolo UNIQUE sulle colonne indicate'],
+  ].map(([k, v]) => `  ${k.padEnd(25)}${v}`)].join('\n');
   return [`${heading}\n${'='.repeat(heading.length)}`, ...tables, legend].join('\n\n') + '\n';
 }
