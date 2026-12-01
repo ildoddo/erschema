@@ -27,7 +27,8 @@ Il lavoro procede in quattro fasi, come a lezione.
 3. **Traduzione**: entità e relazioni si traducono una alla volta, scegliendo tra
    le strategie ammesse dalle cardinalità (tabella separata o accorpamento con
    chiave esterna). Lo schema logico cresce in notazione lineare e alla fine si
-   esporta in SQL (`CREATE TABLE` con chiavi primarie, esterne e `UNIQUE`).
+   esporta in SQL (`CREATE TABLE` con chiavi primarie, esterne e `UNIQUE`) oppure
+   come documento di testo (`.txt`, chiavi primarie tra parentesi quadre, con legenda).
 4. **Colonne e SQL**: per ogni colonna si sceglie il tipo (`INTEGER`, `NUMERIC(p,s)`,
    `VARCHAR(n)`, `CHAR(n)`, `DATE`, `BOOLEAN`, …; predefinito `VARCHAR(100)`), se può
    essere `NULL` e se è `UNIQUE`, e si riordinano le colonne; l'SQL si aggiorna

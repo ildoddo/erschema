@@ -205,3 +205,27 @@ export function toSQL(s: Schema): string {
   });
   return [...statements, ...deferred].join('\n\n') + '\n';
 }
+
+/**
+ * Logical schema as plain text, in linear notation: primary key columns in [square brackets]
+ * (plain text cannot underline), nullable columns followed by *, then foreign keys and UNIQUE constraints.
+ */
+export function toText(s: Schema, title: string): string {
+  const heading = `Schema logico${title ? ` - ${title}` : ''}`;
+  const tables = s.tables.map((t) => {
+    const cols = t.columns.map((c) => `${t.primaryKey.includes(c.name) ? `[${c.name}]` : c.name}${c.nullable ? '*' : ''}`);
+    return [
+      `${t.name}(${cols.join(', ')})`,
+      ...t.foreignKeys.map((fk) => `  chiave esterna: ${fk.columns.join(', ')} → ${fk.table}(${fk.refColumns.join(', ')})`),
+      ...t.uniques.map((u) => `  unico: (${u.join(', ')})`),
+    ].join('\n');
+  });
+  const legend = [
+    'Legenda',
+    '  [colonna]   fa parte della chiave primaria',
+    '  colonna*    può essere NULL',
+    '  X → T(Y)    la colonna X fa riferimento alla colonna Y della tabella T',
+    '  unico (…)   vincolo UNIQUE sulle colonne indicate',
+  ].join('\n');
+  return [`${heading}\n${'='.repeat(heading.length)}`, ...tables, legend].join('\n\n') + '\n';
+}

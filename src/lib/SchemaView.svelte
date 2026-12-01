@@ -2,7 +2,7 @@
   // Logical schema in linear notation: primary key underlined, nullable columns with *, foreign keys listed below.
   import type { Schema } from './translate';
 
-  let { schema, complete, onexport }: { schema: Schema; complete: boolean; onexport: () => void } = $props();
+  let { schema, complete, onexport, ontext }: { schema: Schema; complete: boolean; onexport: () => void; ontext: () => void } = $props();
 </script>
 
 <h2>Schema logico</h2>
@@ -24,8 +24,11 @@
   {/each}
   <p class="muted legend"><span class="pk">sottolineato</span>: chiave primaria · *: può essere NULL · →: chiave esterna</p>
 {/if}
-<button onclick={onexport} disabled={!complete} title={complete ? '' : 'Completa la traduzione per esportare l\'SQL'}>Esporta SQL</button>
-{#if !complete && schema.tables.length}<p class="muted">L'SQL si può esportare a traduzione completata.</p>{/if}
+<div class="actions">
+  <button onclick={onexport} disabled={!complete} title={complete ? '' : 'Completa la traduzione per esportare'}>Esporta SQL</button>
+  <button onclick={ontext} disabled={!complete} title={complete ? '' : 'Completa la traduzione per esportare'}>Esporta testo</button>
+</div>
+{#if !complete && schema.tables.length}<p class="muted">SQL e testo si possono esportare a traduzione completata.</p>{/if}
 
 <style>
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
@@ -34,5 +37,5 @@
   .fk { color: var(--muted); padding-left: 14px; }
   .muted { color: var(--muted); font-size: 12.5px; margin: 6px 0; }
   .legend { margin-top: 4px; }
-  button { margin-top: 6px; }
+  .actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 </style>

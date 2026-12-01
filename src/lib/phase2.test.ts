@@ -5,7 +5,7 @@ import {
 } from './model';
 import { validate } from './validate';
 import { pendingRestructuring, restructureOptions, replayRestructuring, type RestructureStep } from './restructure';
-import { translationStatus, replayTranslation, toSQL, emptySchema, applyTranslation, type TranslateStep } from './translate';
+import { translationStatus, replayTranslation, toSQL, toText, emptySchema, applyTranslation, type TranslateStep } from './translate';
 import { deserializeProject, serializeProject, emptyProject, applyLayout, layoutAfterMove } from './project';
 
 // --- tiny builders: '#Name' identifier, 'Name?' (0,1), 'Name*' (0,N), 'Name+' (1,N) ---
@@ -259,5 +259,36 @@ describe('layout of the restructured diagram', () => {
     expect(() => deserializeProject(JSON.stringify({ ...p, layout: { x: [1, 2] } }))).toThrow();
     const { layout: _omit, ...older } = p;
     expect(deserializeProject(JSON.stringify(older)).layout).toEqual({});
+  });
+});
+
+describe('toText', () => {
+  it('writes the logical schema with keys, constraints and a legend', () => {
+    const m = emptyModel();
+    const stud = ent(m, 'STUDENTE', ['#Matricola', 'Email?']);
+    const sede = ent(m, 'SEDE', ['#Citta']);
+    const corso = ent(m, 'CORSO', ['#Codice']);
+    rel(m, 'ISCRIZIONE', [stud, '1,1'], [corso, '0,N']);
+    rel(m, 'DIRIGE', [stud, '0,1'], [sede, '1,1']);
+    expect(toText(translateAll(m).s, 'universita')).toBe([
+      'Schema logico - universita',
+      '==========================',
+      '',
+      'STUDENTE([Matricola], Email*, Codice)',
+      '  chiave esterna: Codice → CORSO(Codice)',
+      '',
+      'SEDE([Citta], Matricola)',
+      '  chiave esterna: Matricola → STUDENTE(Matricola)',
+      '  unico: (Matricola)',
+      '',
+      'CORSO([Codice])',
+      '',
+      'Legenda',
+      '  [colonna]   fa parte della chiave primaria',
+      '  colonna*    può essere NULL',
+      '  X → T(Y)    la colonna X fa riferimento alla colonna Y della tabella T',
+      '  unico (…)   vincolo UNIQUE sulle colonne indicate',
+      '',
+    ].join('\n'));
   });
 });

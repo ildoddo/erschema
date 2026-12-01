@@ -8,7 +8,7 @@
     type Project, type Phase, emptyProject, serializeProject, deserializeProject, applyLayout, layoutAfterMove, pruneOrphans,
   } from './lib/project';
   import { replayRestructuring, pendingRestructuring, type RestructureStep } from './lib/restructure';
-  import { replayTranslation, pendingTranslation, toSQL, type TranslateStep } from './lib/translate';
+  import { replayTranslation, pendingTranslation, toSQL, toText, type TranslateStep } from './lib/translate';
   import Canvas, { type Tool } from './lib/Canvas.svelte';
   import Inspector from './lib/Inspector.svelte';
   import StepsPanel from './lib/StepsPanel.svelte';
@@ -184,6 +184,7 @@
 
   const saveFile = () => download(new Blob([serializeProject(project)], { type: 'application/json' }), `${fileBase}.er`);
   const saveSql = () => sql && download(new Blob([sql], { type: 'text/plain' }), `${fileBase}.sql`);
+  const saveText = () => schema && download(new Blob([toText(schema, name.trim())], { type: 'text/plain;charset=utf-8' }), `${fileBase}.txt`);
 
   async function savePng() {
     selected = null; // no selection highlight in the exported image
@@ -246,9 +247,12 @@
       {#if project.phase === 'schema'}
         <h2>SQL</h2>
         <pre>{sql}</pre>
-        <button class="export" onclick={saveSql}>Esporta SQL</button>
+        <div class="export">
+          <button onclick={saveSql}>Esporta SQL</button>
+          <button onclick={saveText}>Esporta testo</button>
+        </div>
       {:else if schema}
-        <SchemaView {schema} complete={translationComplete} onexport={saveSql} />
+        <SchemaView {schema} complete={translationComplete} onexport={saveSql} ontext={saveText} />
       {:else}
         <h2>Codice ER{restructured ? ' ristrutturato' : ''}</h2>
         <pre>{code || '/* modello vuoto */'}</pre>
@@ -308,7 +312,7 @@
   .code { width: 300px; flex: none; overflow: auto; padding: 14px 16px; border-right: 1px solid var(--line); background: var(--panel); }
   .code h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
   pre { margin: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
-  .export { margin-top: 10px; }
+  .export { margin-top: 10px; display: flex; gap: 6px; }
   .toolbox {
     flex: none; display: flex; flex-direction: column; gap: 4px; padding: 10px 6px;
     background: var(--panel); border-right: 1px solid var(--line);
