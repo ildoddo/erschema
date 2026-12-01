@@ -11,9 +11,13 @@
   import Inspector from './lib/Inspector.svelte';
   import StepsPanel from './lib/StepsPanel.svelte';
   import SchemaView from './lib/SchemaView.svelte';
+  import TypesEditor from './lib/TypesEditor.svelte';
+  import { applyTypes } from './lib/types';
 
   const PROJECT_KEY = 'erschema.model', NAME_KEY = 'erschema.name', HISTORY_SIZE = 50;
-  const PHASE_LABEL: Record<Phase, string> = { design: 'Progettazione ER', restructure: 'Ristrutturazione', translate: 'Traduzione' };
+  const PHASE_LABEL: Record<Phase, string> = {
+    design: 'Progettazione ER', restructure: 'Ristrutturazione', translate: 'Traduzione', schema: 'Tipi e SQL',
+  };
 
   // localStorage can throw (private mode, blocked storage): the app must still work without it
   function readStored(key: string): string | null {
@@ -38,7 +42,11 @@
 
   // later phases work on models derived from the design plus the student's choices
   const restructured = $derived(project.phase === 'design' ? null : replayRestructuring(project.design, project.restructure));
-  const schema = $derived(project.phase === 'translate' && restructured ? replayTranslation(restructured, project.translate) : null);
+  const translated = $derived(
+    (project.phase === 'translate' || project.phase === 'schema') && restructured ? replayTranslation(restructured, project.translate) : null,
+  );
+  const schema = $derived(translated ? applyTypes(translated, project.types) : null);
+  const sql = $derived(schema ? toSQL(schema) : '');
   const shown = $derived(restructured ?? project.design);
   const issues = $derived(validate(shown));
   const code = $derived(toERCode(shown));
@@ -95,10 +103,14 @@
         alert('Il modello ER deve essere non vuoto e senza errori prima di procedere.');
         return;
       }
-      if (phase === 'translate') {
+      if (phase === 'translate' || phase === 'schema') {
         const r = replayRestructuring(project.design, project.restructure);
         if (pendingRestructuring(r).length) { alert('Completa la ristrutturazione prima di procedere alla traduzione.'); return; }
         if (hasErrors(validate(r))) { alert('Il modello ristrutturato contiene errori: annulla le ultime scelte o torna alla progettazione.'); return; }
+        if (phase === 'schema' && pendingTranslation(r, replayTranslation(r, project.translate)).length) {
+          alert('Completa la traduzione prima di scegliere i tipi delle colonne.');
+          return;
+        }
       }
     }
     project.phase = phase;
@@ -146,7 +158,7 @@
   }
 
   const saveFile = () => download(new Blob([serializeProject(project)], { type: 'application/json' }), `${fileBase}.er`);
-  const saveSql = () => schema && download(new Blob([toSQL(schema)], { type: 'text/plain' }), `${fileBase}.sql`);
+  const saveSql = () => sql && download(new Blob([sql], { type: 'text/plain' }), `${fileBase}.sql`);
 
   async function savePng() {
     selected = null; // no selection highlight in the exported image
@@ -196,7 +208,7 @@
     <button onclick={newProject}>Nuovo</button>
     <button onclick={() => fileInput.click()}>Apri…</button>
     <button onclick={saveFile} disabled={project.design.items.length === 0}>Salva .er</button>
-    <button onclick={savePng} disabled={shown.items.length === 0}>Esporta PNG</button>
+    <button onclick={savePng} disabled={shown.items.length === 0 || project.phase === 'schema'}>Esporta PNG</button>
   </nav>
   <input bind:this={fileInput} type="file" accept=".er,application/json" hidden onchange={openFile} />
 </header>
@@ -204,7 +216,11 @@
 <main>
   {#if showCode}
     <section class="code" aria-label="Codice">
-      {#if schema}
+      {#if project.phase === 'schema'}
+        <h2>SQL</h2>
+        <pre>{sql}</pre>
+        <button class="export" onclick={saveSql}>Esporta SQL</button>
+      {:else if schema}
         <SchemaView {schema} complete={translationComplete} onexport={saveSql} />
       {:else}
         <h2>Codice ER{restructured ? ' ristrutturato' : ''}</h2>
@@ -222,15 +238,22 @@
       <button aria-pressed={tool === 'relationship'} onclick={() => (tool = tool === 'relationship' ? 'select' : 'relationship')}>◇<span>Relazione</span></button>
       <hr />
     {/if}
-    <button aria-pressed={showCode} onclick={() => (showCode = !showCode)}>{schema ? '▤' : '{ }'}<span>{schema ? 'Schema' : 'Codice'}</span></button>
+    <button aria-pressed={showCode} onclick={() => (showCode = !showCode)}>
+      {schema ? '▤' : '{ }'}<span>{project.phase === 'schema' ? 'SQL' : schema ? 'Schema' : 'Codice'}</span>
+    </button>
   </div>
 
   {#if project.phase === 'design'}
     <Canvas bind:this={canvas} bind:model={project.design} bind:selected bind:tool {issues} onchange={commit} />
     <Inspector bind:model={project.design} bind:selected {issues} onchange={commit} />
+  {:else if project.phase === 'schema'}
+    <TypesEditor schema={schema!} bind:types={project.types} onchange={commit} />
   {:else}
     <Canvas bind:this={canvas} model={shown} bind:selected bind:tool {issues} {dimmed} readonly onchange={commit} />
-    <StepsPanel phase={project.phase} model={shown} {schema} bind:selected {onstep} onnext={() => goto('translate')} />
+    <StepsPanel
+      phase={project.phase} model={shown} {schema} bind:selected {onstep}
+      onnext={() => goto(project.phase === 'restructure' ? 'translate' : 'schema')}
+    />
   {/if}
 </main>
 
@@ -252,6 +275,7 @@
   .code { width: 300px; flex: none; overflow: auto; padding: 14px 16px; border-right: 1px solid var(--line); background: var(--panel); }
   .code h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
   pre { margin: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+  .export { margin-top: 10px; }
   .toolbox {
     flex: none; display: flex; flex-direction: column; gap: 4px; padding: 10px 6px;
     background: var(--panel); border-right: 1px solid var(--line);
