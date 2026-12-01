@@ -1,6 +1,6 @@
 <script lang="ts">
   // Phase 4: one card per table, to choose type, NULL, UNIQUE and order of every column.
-  import type { Schema, Table, Column } from './translate';
+  import { type Schema, type Table, type Column, columnLabel } from './translate';
   import {
     BASE_TYPES, TYPE_PARAMS, DEFAULT_PARAMS, type BaseType, type ColumnSettings,
     parseType, formatType, columnKey, referencedColumn, isUnique,
@@ -70,11 +70,11 @@
               {@const ty = parseType(c.type)!}
               {@const pk = t.primaryKey.includes(c.name)}
               <tr>
-                <th scope="row"><span class:pk>{c.name}</span>{c.nullable ? '*' : ''}</th>
+                <th scope="row">{columnLabel(t, c)}</th>
                 <td>
                   {#if ref}
                     <span class="inherited" title="Segue il tipo di {ref[0]}.{ref[1]}">{c.type}</span>
-                    <span class="ref">→ {ref[0]}.{ref[1]}</span>
+                    <span class="ref">fa riferimento a {ref[0]}({ref[1]})</span>
                   {:else}
                     <div class="type">
                       <select value={ty.base} onchange={(e) => setBase(t, c, e.currentTarget.value as BaseType)} aria-label="Tipo di {t.name}.{c.name}">
@@ -110,12 +110,12 @@
           </tbody>
         </table>
         {#each t.uniques.filter((u) => u.length > 1) as u}
-          <p class="muted">UNIQUE({u.join(', ')}), dalla traduzione</p>
+          <p class="muted">unico: ({u.join(', ')}), dalla traduzione</p>
         {/each}
       </section>
     {/each}
   </div>
-  <p class="muted"><span class="pk">sottolineato</span>: chiave primaria · *: può essere NULL · →: chiave esterna</p>
+  <p class="muted">(PK): chiave primaria · (FK): chiave esterna · *: può essere NULL</p>
 </div>
 
 <style>
@@ -132,7 +132,6 @@
   .flag { text-align: center; }
   .order { white-space: nowrap; }
   .small { padding: 0 6px; }
-  .pk { text-decoration: underline; }
   .type { display: flex; gap: 4px; }
   select, input[type='number'] { font: inherit; padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
   input[type='number'] { width: 64px; }
